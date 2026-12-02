@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+  <meta name="theme-color" content="#04060d">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="用摄像头手势操控的 3D 粒子圣诞树：握拳聚成树，张开散成星云，伸 1–4 指翻开照片，双手入画化作祝福。">
+  <title>NOËL · 手势交互式 3D 圣诞树</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath fill='%23f5cf85' d='M32 3l7.1 19.6L60 26l-16 12.8L49 60 32 48.7 15 60l5-21.2L4 26l20.9-3.4z'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./css/style.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three/three.module.js",
+        "three/addons/": "./vendor/three/addons/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div class="loader" id="loader" role="status" aria-live="polite">
+    <div class="loader__orb" aria-hidden="true">
+      <span>✦</span>
+    </div>
+    <p class="loader__title">正在点亮星光</p>
+    <p class="loader__sub">A LETTER WRITTEN IN LIGHT</p>
+    <div class="loader__line"><i></i></div>
+  </div>
+
+  <main id="app" aria-label="手势交互式 3D 圣诞树">
+    <canvas id="stage" aria-label="可拖拽旋转的 3D 粒子圣诞树"></canvas>
+    <div class="atmosphere" aria-hidden="true"></div>
+    <div class="vignette" aria-hidden="true"></div>
+    <div class="grain" aria-hidden="true"></div>
+
+    <header class="topbar">
+      <button class="icon-button panel-launch" id="panelOpenBtn" type="button" aria-label="打开控制台">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
+      </button>
+
+      <div class="brand">
+        <span class="brand__mark" aria-hidden="true">✦</span>
+        <div class="brand__copy">
+          <h1>NOËL <em>· 手势圣诞</em></h1>
+          <p>GESTURE-LIT CHRISTMAS TREE</p>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <div class="status-chip" id="statusChip">
+          <i aria-hidden="true"></i>
+          <span id="statusText">星光树</span>
+          <small id="statusSub">TREE</small>
+        </div>
+        <button class="icon-button" id="soundBtn" type="button" aria-label="开启声音" title="声音 M">
+          <svg class="sound-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4zm12.5-1.5a6 6 0 0 1 0 9M19 5a10 10 0 0 1 0 14"/></svg>
+          <svg class="sound-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4zm12 1l5 5m0-5l-5 5"/></svg>
+        </button>
+        <button class="icon-button keycap" id="helpBtn" type="button" aria-label="查看手势与快捷键" title="帮助 H">H</button>
+      </div>
+    </header>
+
+    <aside class="panel" id="panel" aria-label="祝福控制台">
+      <div class="panel__head">
+        <div>
+          <p class="eyebrow">CONTROL ROOM</p>
+          <h2>祝福控制台</h2>
+        </div>
+        <button class="icon-button panel-close" id="panelCloseBtn" type="button" aria-label="收起控制台">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+
+      <div class="panel__scroll">
+        <section class="control">
+          <div class="control__label">
+            <span>祝福文案</span>
+            <small>两行 · 写给某个人</small>
+          </div>
+          <textarea id="blessText" rows="2" maxlength="42" spellcheck="false" aria-label="两行祝福文案">愿你被世界温柔以待
+圣诞快乐，闪闪发光</textarea>
+          <p class="control__note"><span class="mini-heart">♥</span> 句尾会自动藏一颗粉色小心心</p>
+        </section>
+
+        <div class="control-grid">
+          <label class="control" for="fontSelect">
+            <span class="control__label"><span>字体</span></span>
+            <span class="select-wrap">
+              <select id="fontSelect">
+                <option value="song">宋体 · 隽永</option>
+                <option value="kai">楷体 · 手写</option>
+                <option value="sans">黑体 · 现代</option>
+                <option value="display">衬线 · 古典</option>
+              </select>
+            </span>
+          </label>
+
+          <label class="control" for="fontSize">
+            <span class="control__label"><span>字号</span><output id="fontSizeOut">190</output></span>
+            <input id="fontSize" type="range" min="150" max="240" step="1" value="190">
+          </label>
+        </div>
+
+        <label class="control color-control" for="textColor">
+          <span class="control__label"><span>文字颜色</span><output id="colorOut">#FFF3D8</output></span>
+          <span class="color-row">
+            <input id="textColor" type="color" value="#fff3d8" aria-label="祝福文字颜色">
+            <span class="swatches" aria-hidden="true">
+              <i style="--swatch:#fff3d8"></i>
+              <i style="--swatch:#ffd27d"></i>
+              <i style="--swatch:#ffb3c9"></i>
+              <i style="--swatch:#cfe4ff"></i>
+            </span>
+          </span>
+        </label>
+
+        <section class="control">
+          <div class="control__label">
+            <span>粒子数量</span>
+            <output id="countOut">24,000</output>
+          </div>
+          <input id="particleRange" type="range" min="2000" max="24000" step="500" value="24000">
+          <div class="range-scale"><span>2K · 轻盈</span><span>24K · 璀璨</span></div>
+        </section>
+
+        <section class="control">
+          <div class="control__label">
+            <span>聚散速度</span>
+            <output id="speedOut">6.0</output>
+          </div>
+          <input id="speedRange" type="range" min="1" max="10" step="1" value="6">
+          <div class="range-scale"><span>缓慢</span><span>迅捷</span></div>
+        </section>
+
+        <div class="action-row">
+          <button class="button button--gold" id="fireworkBtn" type="button">
+            <span aria-hidden="true">✦</span> 一键烟花
+          </button>
+          <button class="button button--ghost" id="uploadBtn" type="button">
+            <span aria-hidden="true">＋</span> 上传照片
+          </button>
+          <input id="fileInput" type="file" accept="image/*" multiple hidden>
+        </div>
+
+        <section class="photo-library">
+          <div class="control__label">
+            <span>回忆胶卷</span>
+            <small>1 – 4 张</small>
+          </div>
+          <div class="photo-slots" id="photoSlots">
+            <button type="button" class="photo-slot" data-slot="0" aria-label="查看第 1 张照片"><span>01</span></button>
+            <button type="button" class="photo-slot" data-slot="1" aria-label="查看第 2 张照片"><span>02</span></button>
+            <button type="button" class="photo-slot" data-slot="2" aria-label="查看第 3 张照片"><span>03</span></button>
+            <button type="button" class="photo-slot" data-slot="3" aria-label="查看第 4 张照片"><span>04</span></button>
+          </div>
+        </section>
+
+        <div class="key-guide">
+          <span><kbd>0</kbd> 树</span>
+          <span><kbd>5</kbd> 散开</span>
+          <span><kbd>1–4</kbd> 照片</span>
+          <span><kbd>B</kbd> 祝福</span>
+          <span><kbd>F</kbd> 烟花</span>
+          <span><kbd>M</kbd> 声音</span>
+        </div>
+      </div>
+
+      <div class="panel__foot">
+        <span class="local-dot"></span> LOCAL VENDOR · 零 CDN · WebGL
+      </div>
+    </aside>
+
+    <section class="gesture-dock" id="gestureDock" aria-label="摄像头与手势状态">
+      <div class="dock-head">
+        <span><i></i> LIVE GESTURE</span>
+        <span id="handCount">0 HANDS</span>
+      </div>
+      <div class="camera-shell" id="cameraShell">
+        <video id="cameraVideo" playsinline muted autoplay></video>
+        <canvas id="handOverlay" width="480" height="270"></canvas>
+        <div class="camera-state" id="cameraState">双手入画</div>
+        <button class="camera-start" id="cameraBtn" type="button">
+          <span class="camera-start__dot"></span>
+          启用摄像头
+        </button>
+      </div>
+      <div class="gesture-readout">
+        <div class="gesture-icon" aria-hidden="true">
+          <svg viewBox="0 0 32 32"><path d="M10 20V7a2 2 0 0 1 4 0v8-11a2 2 0 0 1 4 0v11-9a2 2 0 0 1 4 0v10-5a2 2 0 0 1 4 0v9c0 5-4 9-9 9h-2c-4 0-7-2-9-5l-3-5a2 2 0 0 1 3-2l4 4z"/></svg>
+        </div>
+        <div>
+          <strong id="gestureLabel">等待手势</strong>
+          <span id="gestureMeta">握拳 · 张开 · 1–4 指 · 双手</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="hero-hint" id="heroHint" aria-label="交互说明">
+      <p class="eyebrow">AN INTERACTIVE LETTER WRITTEN IN LIGHT</p>
+      <h2>把手伸向光，<br><em>让星光回应你。</em></h2>
+      <p class="hero-hint__copy">握拳，24,000 颗星光聚成树。张开手，散作一场星云。<br>伸出一到四根手指，翻开藏在光里的回忆。</p>
+      <div class="gesture-pills" aria-hidden="true">
+        <span><i>✊</i> 握拳 · 成树</span>
+        <span><i>🖐</i> 张开 · 星云</span>
+        <span><i>✌</i> 手指 · 照片</span>
+        <span><i>🙌</i> 双手 · 祝福</span>
+      </div>
+    </section>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <section class="help-panel" id="helpPanel" aria-label="手势与快捷键帮助" hidden>
+      <button class="icon-button help-panel__close" id="helpCloseBtn" type="button" aria-label="关闭帮助">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+      <p class="eyebrow">HOW TO PLAY</p>
+      <h2>让手势成为<br>你的第二支画笔</h2>
+      <div class="help-grid">
+        <article><span>✊</span><h3>握拳</h3><p>粒子聚成圣诞树，同时点燃一场烟花。</p></article>
+        <article><span>🖐</span><h3>张开</h3><p>树散成星云，所有星尘缓慢呼吸。</p></article>
+        <article><span>☝️</span><h3>1–4 指</h3><p>左侧粒子聚成数字，右侧翻开对应照片。</p></article>
+        <article><span>🙌</span><h3>双手</h3><p>进入祝福模式，两行发光文字正对镜头。移开双手 2 秒退出。</p></article>
+      </div>
+      <div class="help-keys">
+        <p><kbd>0</kbd> 树 <kbd>5</kbd> 散开 <kbd>1–4</kbd> 照片 <kbd>B</kbd> 祝福 <kbd>F</kbd> 烟花 <kbd>H</kbd> 帮助 <kbd>M</kbd> 声音</p>
+        <p>鼠标 / 手指拖拽可 360° 环绕，滚轮缩放。摄像头仅在本地推理，画面不会上传。</p>
+      </div>
+    </section>
+
+    <nav class="mobile-bar" id="mobileBar" aria-label="快捷手势">
+      <button type="button" data-action="tree"><span>✊</span>树</button>
+      <button type="button" data-action="cloud"><span>🖐</span>散开</button>
+      <span class="mobile-numbers" aria-label="照片编号">
+        <button type="button" data-action="number" data-number="1">1</button>
+        <button type="button" data-action="number" data-number="2">2</button>
+        <button type="button" data-action="number" data-number="3">3</button>
+        <button type="button" data-action="number" data-number="4">4</button>
+      </span>
+      <button type="button" data-action="blessing"><span>🙌</span>祝福</button>
+    </nav>
+
+    <noscript>
+      <div class="noscript">请开启 JavaScript，才能点亮这棵树。</div>
+    </noscript>
+  </main>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
